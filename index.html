@@ -1288,22 +1288,22 @@
 
         rows.push({ kind: "group", label: "Cash Begin", qty: "Quantity" });
         bills.concat(coins).forEach(item => rows.push({ kind: "item", label: String(item.value) }));
-        rows.push({ kind: "field", label: "Total", value: "", bold: true });
+        rows.push({ kind: "field", label: "Total", value: money.format(state.ledger.cashBegin), bold: true });
 
         rows.push({ kind: "group", label: "Cash End", qty: "Quantity" });
         bills.forEach(item => rows.push({ kind: "item", label: String(item.value), count: item.count, amount: item.amount }));
-        rows.push({ kind: "field", label: "Sub-total", value: money.format(totals.billAmount), bold: true });
+        rows.push({ kind: "field", label: "Sub-total", value: money.format(totals.billAmount) });
         coins.forEach(item => rows.push({ kind: "item", label: String(item.value), count: item.count, amount: item.amount }));
 
         rows.push({ kind: "field", label: "硬币总金额", value: money.format(totals.coinAmount) });
         rows.push({ kind: "field", label: "期末总金额", value: money.format(totals.cashTotal) });
         rows.push({ kind: "field", label: "期初总金额", value: money.format(state.ledger.cashBegin) });
-        rows.push({ kind: "field", label: "Cash Balance", value: money.format(totals.cashBalance) });
+        rows.push({ kind: "field", label: "Cash Balance", value: money.format(totals.cashBalance), bold: true });
         rows.push({ kind: "field", label: "Cash Print", value: money.format(state.ledger.cashPrint) });
         rows.push({ kind: "field", label: "Balance", value: money.format(totals.balance) });
         rows.push({ kind: "field", label: "Debit card", value: money.format(totals.debitCard) });
         rows.push({ kind: "field", label: "Credit card", value: money.format(totals.creditCard) });
-        rows.push({ kind: "field", label: "POS Total", value: money.format(totals.posTotal) });
+        rows.push({ kind: "field", label: "POS Total", value: money.format(totals.posTotal), bold: true });
         rows.push({ kind: "field", label: "POS Print", value: money.format(state.ledger.posPrint) });
         rows.push({ kind: "field", label: "POS Balance", value: money.format(totals.posBalance) });
 
