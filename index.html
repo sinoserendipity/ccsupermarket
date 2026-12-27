@@ -1426,39 +1426,73 @@
         return new Blob(chunks, { type: "application/pdf" });
       }
 
-      function canvasToPdfBlob(canvas) {
-        return new Promise((resolve, reject) => {
-          canvas.toBlob(blob => {
-            if (!blob) { reject(new Error("canvas export failed")); return; }
-            blob.arrayBuffer()
-              .then(buffer => resolve(buildPdf(new Uint8Array(buffer), canvas.width, canvas.height)))
-              .catch(reject);
-          }, "image/jpeg", 0.94);
-        });
+      function canvasToPdfBlobSync(canvas) {
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+        const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return buildPdf(bytes, canvas.width, canvas.height);
       }
 
-      async function exportPdf() {
+      function isIOS() {
+        return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+               (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+
+      function exportPdf() {
+        let blob, filename;
         try {
           collectFormValues();
           const totals = getTotals();
           const canvas = drawSheet(totals);
-          const blob = await canvasToPdfBlob(canvas);
+          blob = canvasToPdfBlobSync(canvas);
 
           const d = new Date();
           const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = `日营业额结算_${stamp}.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          window.setTimeout(() => URL.revokeObjectURL(url), 5000);
-          showToast("✓ PDF 已生成并开始下载");
+          filename = `日营业额结算_${stamp}.pdf`;
         } catch (err) {
           console.error(err);
           showToast("PDF 生成失败，请重试");
+          return;
         }
+
+        // iPhone / iPad：Safari 对 blob 链接常直接打开预览而不是保存，
+        // 这里改为在点击事件内同步唤起系统分享面板（「存储到文件」可存到「我的 iPhone」或 iCloud 云盘）。
+        if (isIOS()) {
+          let file = null;
+          try { file = new File([blob], filename, { type: "application/pdf" }); } catch (e) { file = null; }
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: filename })
+              .then(() => showToast("✓ PDF 已导出"))
+              .catch(err => {
+                if (err && err.name === "AbortError") return;
+                console.error(err);
+                triggerDownload(blob, filename);
+                showToast("已打开 PDF，点分享按钮 →「存储到文件」即可保存");
+              });
+            return;
+          }
+          // 旧版 iOS 不支持文件分享：仍走下载，并提示从预览页的分享按钮存入「文件」
+          triggerDownload(blob, filename);
+          showToast("PDF 已打开，点右上角分享 →「存储到文件」即可保存");
+          return;
+        }
+
+        triggerDownload(blob, filename);
+        showToast("✓ PDF 已生成并开始下载");
       }
 
       document.querySelector("#pdfButton").addEventListener("click", exportPdf);
